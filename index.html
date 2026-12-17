@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Word Lingo - Std 4 Team Game</title>
+<meta name="claude:search" content="A Lingo-style word guessing game for school classes: the teacher runs it for several teams, or a student plays alone in online mode and gets a score on a shared rank list. Guess a hidden 4 to 6 letter word; green circle means right place, orange means wrong place. Blue board with timer, similar to Wordle or the TV game show Lingo.">
+<style>
+:root{--bg:#0b1a6b;--tile:#1a2fc0;--tile2:#2a44e0;--g:#3fae49;--o:#f0a030;--w:#fff;--y:#ffd93b}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,"Noto Sans Malayalam",sans-serif;background:radial-gradient(circle at 50% 0,#1d3bd6,var(--bg));color:var(--w);min-height:100vh}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header{text-align:center;padding:10px 8px 0}
+h1{margin:0;font-size:clamp(22px,4vw,38px);letter-spacing:1px}
+header small{opacity:.8;font-size:clamp(13px,2vw,18px)}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:14px;max-width:1100px;margin:8px auto;padding:0 10px}
+@media(max-width:760px){.wrap{grid-template-columns:1fr}}
+.teams{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;align-content:start}
+.team{background:#102290;border:3px solid #3447c9;border-radius:12px;padding:8px;text-align:center}
+.team.on{border-color:var(--y);box-shadow:0 0 14px var(--y);background:#1a30b8}
+.team input{width:100%;background:transparent;border:0;color:#fff;font-weight:700;font-size:16px;text-align:center}
+.team .sc{font-size:clamp(26px,5vw,40px);font-weight:800;color:var(--y)}
+.team button{background:#2a44e0;color:#fff;border:0;border-radius:6px;padding:2px 9px;font-size:14px;cursor:pointer}
+.board{background:#0e1d8c;border:4px solid #c9a94a;border-radius:14px;padding:12px}
+.bar{display:flex;justify-content:space-between;align-items:center;font-weight:800;margin-bottom:8px;gap:8px;flex-wrap:wrap}
+.prize{background:var(--g);color:#102;border-radius:8px;padding:4px 14px;font-size:clamp(18px,3vw,26px)}
+.grid{display:grid;grid-template-rows:repeat(6,1fr);gap:6px}
+.row{display:grid;grid-template-columns:repeat(var(--n,5),1fr);gap:6px}
+.t{aspect-ratio:1.1;display:flex;align-items:center;justify-content:center;font-size:clamp(26px,6vw,46px);font-weight:800;background:var(--tile);border:2px solid #7b8bff;border-radius:8px;transition:background .3s}
+.t.g{background:var(--g);border-radius:50%}
+.t.y{background:var(--o);border-radius:50%}
+.t.hint{opacity:.55}
+.t.steal{border-color:var(--y)}
+.timer{height:14px;background:#7a0e0e;border-radius:8px;overflow:hidden;margin-top:10px}
+.timer i{display:block;height:100%;background:#4cc3ff;width:100%;transition:width 1s linear}
+.msg{min-height:50px;text-align:center;font-size:clamp(16px,2.6vw,22px);font-weight:700;margin:8px 0;color:var(--y)}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.ctl input[type=text]{font-size:26px;width:11ch;text-transform:uppercase;letter-spacing:4px;text-align:center;border-radius:8px;border:3px solid var(--y);padding:4px}
+button.b{background:var(--y);color:#222;border:0;border-radius:8px;padding:8px 16px;font-size:18px;font-weight:800;cursor:pointer}
+button.b.s{background:#3447c9;color:#fff}
+select{font-size:16px;padding:4px;border-radius:6px}
+.rules{max-width:1100px;margin:6px auto;padding:0 12px;font-size:15px;opacity:.92}
+.rules summary{cursor:pointer;font-weight:700}
+footer{text-align:center;padding:12px;opacity:.8;font-size:14px}
+</style>
+</head>
+<body>
+<header>
+<h1>WORD LINGO</h1>
+<small>Std 4 · Guess the hidden word</small>
+</header>
+
+<div id="setup" style="text-align:center;max-width:520px;margin:40px auto;padding:20px;background:#102290;border:3px solid #c9a94a;border-radius:14px">
+<h2 style="margin-top:0">How many teams?</h2>
+<input id="n" type="number" min="1" max="12" value="6" style="font-size:36px;width:4ch;text-align:center;border-radius:8px;border:3px solid var(--y);padding:4px">
+<p style="opacity:.8;font-size:14px">1 to 12 teams. You can rename teams on the next screen.</p>
+<button class="b" id="start">START TEAM GAME</button>
+<div id="onl"><hr style="margin:18px 0;border-color:#3447c9">
+<h3 style="margin:4px">Online mode · play alone</h3>
+<p style="opacity:.8;font-size:14px;margin:4px">5 words, your score goes on the rank list. Players must be signed in to Claude.</p>
+<input id="pname" maxlength="20" placeholder="Your name" aria-label="Your name" style="font-size:22px;width:12ch;text-align:center;border-radius:8px;border:3px solid var(--y);padding:4px">
+<button class="b s" id="startOnline">PLAY ONLINE</button></div>
+</div>
+
+<div id="game" style="display:none">
+<div class="wrap">
+<div>
+<div class="teams" id="teams"></div>
+<div id="lbwrap" style="display:none;margin-top:10px;background:#102290;border:3px solid #c9a94a;border-radius:12px;padding:8px 14px">
+<h3 style="margin:4px 0">🏆 Online rank list</h3><ol id="lb" style="margin:0;padding-left:26px;font-size:18px;font-weight:700"></ol><div id="lbmsg" style="font-size:14px;opacity:.85"></div></div>
+</div>
+<div class="board">
+<div class="bar"><span id="who">Group 1's turn</span><span class="prize" id="prize">50 pts</span></div>
+<div class="grid" id="grid"></div>
+<div class="timer"><i id="tbar"></i></div>
+<div class="msg" id="msg"></div>
+<div class="ctl">
+<input type="text" id="guess" maxlength="5" autocomplete="off" placeholder="_____" aria-label="Guess">
+<button class="b" id="go">GUESS</button>
+<button class="b s" id="clue">Clue</button>
+<button class="b s" id="next">Next word ▶</button>
+</div>
+<div class="ctl" id="opts" style="margin-top:8px">
+<label>Word length: <select id="len"><option value="0" selected>Random (4-6)</option><option value="4">4 letters</option><option value="5">5 letters</option><option value="6">6 letters</option></select></label>
+<label>Time per guess:
+<select id="secs"><option value="0">No timer</option><option value="15">15 s</option><option value="20" selected>20 s</option><option value="30">30 s</option><option value="45">45 s</option></select></label>
+</div>
+</div>
+</div>
+
+<details class="rules" open>
+<summary>Rules</summary>
+<ol>
+<li>Each round has a secret word of 4, 5 or 6 letters (picked at random). Its first letter is shown. Teams take turns, one team per round (<span class="nteams">6</span> teams today).</li>
+<li>The team gets 5 guesses. Type a word with the right number of letters and press Enter. Every guess must start with the shown letter.</li>
+<li><b style="color:#7be07f">Green circle</b> = right letter, right place. <b style="color:var(--o)">Orange circle</b> = right letter, wrong place. <b>Blue square</b> = letter is not in the word.</li>
+<li>Points: 1st guess 50, 2nd 40, 3rd 30, 4th 20, 5th 10.</li>
+<li>If the team fails, the next group gets one steal guess for 10 points.</li>
+<li>Online mode: play 5 words alone. Your best total goes on the rank list for everyone to see.</li>
+<li>Timer runs out = that guess is lost.</li>
+</ol>
+</details>
+<div class="ctl" style="margin:8px"><button class="b s" id="reset">Back to start</button></div>
+</div>
+
+<footer>Created by Faheem Yoonus V K · ALPS Cherukulathur East</footer>
+
+<script>
+// Edit this list freely: [WORD, English clue]. Use 4, 5 or 6 letters only.
+const WORDS=[
+["BOOK","We read it"],
+["CAKE","We cut it on a birthday"],
+["BONE","A dog likes to chew it"],
+["NEST","A bird's home"],
+["SEED","A plant grows from it"],
+["RAIN","Water falling from clouds"],
+["MILK","A white drink from cows"],
+["DISH","We serve food in it"],
+["FOOD","We eat it"],
+["MEAL","Breakfast, lunch or dinner"],
+["SOUP","A hot liquid food we sip"],
+["SALT","It makes food taste salty"],
+["DOOR","We open it to go in"],
+["FIRE","It is hot and burns"],
+["TREE","It has a trunk and leaves"],
+["CRAB","A sea animal with claws"],
+["GOAT","A farm animal that says meh"],
+["BIRD","It has wings and can sing"],
+["KITE","It flies high in the wind"],
+["SONG","We sing it"],
+["TAIL","A dog wags it"],
+["WOLF","A wild animal like a big dog"],
+["HARE","A fast animal like a rabbit"],
+["BALL","We kick or throw it"],
+["BOAT","It floats on water"],
+["HAND","We have five fingers on it"],
+["HOME","The place we live"],
+["STAR","It twinkles at night"],
+["TUNE","Music you can hum"],
+["BEES","They make honey"],
+["CUTE","Pretty and lovely to look at"],
+["DARK","Opposite of light"],
+["COLD","Opposite of hot"],
+["CALM","Quiet and peaceful"],
+["PUPPY","A baby dog"],
+["SUGAR","It makes tea sweet"],
+["WATER","We drink it"],
+["FLOUR","Bread and cake are made from it"],
+["PLATE","We eat food from it"],
+["BOWLS","Deep dishes for soup"],
+["JUICE","A drink made from fruit"],
+["ONION","A vegetable that makes us cry"],
+["PINCH","A very small amount of salt"],
+["STONE","A hard small rock"],
+["DANCE","Move to music"],
+["PARTY","A happy get-together"],
+["GIFTS","Presents we give"],
+["MUSIC","Songs and tunes"],
+["PAPER","We write on it"],
+["PLANT","It grows from a seed"],
+["HOUSE","We live in it"],
+["HEART","It beats in our chest"],
+["SMILE","A happy face"],
+["HAPPY","Opposite of sad"],
+["SWEET","Tastes like sugar"],
+["LIGHT","Opposite of dark"],
+["CLEAN","Opposite of dirty"],
+["CLOCK","It tells the time"],
+["CHAIR","We sit on it"],
+["CLASS","Students sit in it"],
+["YOUNG","Opposite of old"],
+["WHITE","The colour of milk"],
+["GREEN","The colour of leaves"],
+["MAGIC","Tricks that seem impossible"],
+["READY","Prepared to start"],
+["SANDY","Full of sand"],
+["SHARK","A big fish with sharp teeth"],
+["SNAIL","It carries a shell on its back"],
+["SNAKE","It has no legs and hisses"],
+["SHARP","A knife is ___"],
+["SHORE","Land beside the sea"],
+["SHARE","Give some to others"],
+["SPEAK","Say words aloud"],
+["STORY","We read it in a book"],
+["TEACH","What a teacher does"],
+["TOWER","A tall thin building"],
+["TRASH","Waste that we throw away"],
+["BEANS","Small seeds we cook and eat"],
+["EGGS","Hens lay them"],
+["GRASS","Green plants cows eat"],
+["TABLE","We keep our books on it"],
+["SPOON","We use it to eat soup"],
+["YUMMY","Very tasty"],
+["TASTY","Delicious"],
+["CRISPY","Hard and crunchy"],
+["CROWN","A king wears it on his head"],
+["DREAM","We see it while sleeping"],
+["HEAVY","Not light"],
+["QUIET","Not noisy"],
+["PALACE","A big house where a king lives"],
+["BUTTER","We spread it on bread"],
+["RECIPE","Steps to cook a dish"],
+["SPICES","Pepper and chilli are ___"],
+["CARROT","An orange vegetable"],
+["RIBBON","A long thin strip of cloth"],
+["BREEZE","A gentle wind"],
+["GARDEN","Place where flowers grow"],
+["FLOWER","It blooms and smells sweet"],
+["FOREST","A large area full of trees"],
+["FRIEND","Someone we like and play with"],
+["MONKEY","It climbs trees and eats bananas"],
+["RABBIT","It has long ears and hops"],
+["PARROT","A green bird that can talk"],
+["BUBBLE","A round ball of soap and air"],
+["POCKET","A small bag sewn in clothes"],
+["SCHOOL","We learn here"],
+["SUMMER","The hottest season"],
+["WINDOW","We look out through it"],
+["FAMILY","Mother, father and children"],
+["MOTHER","Your father's wife"],
+["FATHER","Your mother's husband"],
+["SISTER","A girl with the same parents as you"],
+["CHICKS","Baby hens"],
+["PEARLS","Round white gems from the sea"],
+["FARMER","He grows crops"],
+["FRUITS","Apples and oranges"],
+["CASTLE","A big strong house of a king"],
+["CIRCUS","Clowns and animals perform here"],
+["SIMPLE","Easy"]
+];
+const PTS=[50,40,30,20,10],STEAL=10,ROWS=6;
+const $=id=>document.getElementById(id);
+let teams=[];
+let order=shuffle(WORDS.map((_,i)=>i)),oi=0,cur=0,starter=0;
+let ans,guesses,phase,timerId,left;const used=new Set();let online=false,round=0,myName="",unsub=null;const TOTAL=5;
+
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function evalG(g,a){const L=a.length,r=Array(L).fill("b"),c={};
+ for(let i=0;i<L;i++){if(g[i]===a[i])r[i]="g";else c[a[i]]=(c[a[i]]||0)+1}
+ for(let i=0;i<L;i++){if(r[i]==="b"&&c[g[i]]>0){r[i]="y";c[g[i]]--}}return r}
+
+function renderTeams(){const el=$("teams");el.innerHTML="";
+ teams.forEach((t,i)=>{const d=document.createElement("div");d.className="team"+(i===cur?" on":"");
+  if(online){d.innerHTML='<div class="nm" style="font-weight:700"></div><div class="sc">'+t.score+'</div><div>Word '+round+' of '+TOTAL+'</div>';d.children[0].textContent=t.name;el.appendChild(d);return}
+  d.innerHTML='<input value="'+t.name+'" aria-label="Team name"><div class="sc">'+t.score+'</div><button>−10</button> <button>+10</button>';
+  const [inp,,m,p]=[d.children[0],d.children[1],d.children[2],d.children[3]];
+  inp.onchange=()=>{t.name=inp.value||t.name;renderTop()};
+  m.onclick=()=>{t.score-=10;renderTeams()};p.onclick=()=>{t.score+=10;renderTeams()};
+  el.appendChild(d)})}
+function renderTop(){
+ $("who").textContent=teams[cur].name+(phase==="steal"?" – STEAL!":"'s turn");
+ const n=guesses.length;$("prize").textContent=phase==="steal"?STEAL+" pts":phase==="done"?"—":(PTS[n]||0)+" pts"}
+
+function renderGrid(typed){const g=$("grid");g.innerHTML="";
+ const L=ans.length,known=Array(L).fill(false);known[0]=true;guesses.forEach(x=>{if(x.res)x.res.forEach((c,i)=>{if(c==="g")known[i]=true})});
+ for(let r=0;r<ROWS;r++){const row=document.createElement("div");row.className="row";row.style.setProperty("--n",L);
+  for(let i=0;i<L;i++){const t=document.createElement("div");t.className="t"+(r===5?" steal":"");
+   if(r<guesses.length){const x=guesses[r];if(x.word){t.textContent=x.word[i];if(x.res[i]!=="b")t.classList.add(x.res[i])}}
+   else if(r===guesses.length&&phase!=="done"&&((r<5&&phase==="play")||(r===5&&phase==="steal"))){
+     if(typed&&typed[i]){t.textContent=typed[i]}
+     else if(known[i]){t.textContent=ans[i];t.classList.add("hint")}}
+   row.appendChild(t)}
+  g.appendChild(row)}}
+
+function msg(s){$("msg").textContent=s}
+function stopTimer(){clearInterval(timerId)}
+function startTimer(){stopTimer();const s=+$("secs").value;const bar=$("tbar");
+ if(!s||phase==="done"){bar.style.transition="none";bar.style.width="100%";return}
+ left=s;bar.style.transition="none";bar.style.width="100%";
+ requestAnimationFrame(()=>{bar.style.transition="width 1s linear";bar.style.width=((left-1)/s*100)+"%"});
+ timerId=setInterval(()=>{left--;if(left<=0){stopTimer();bar.style.width="0%";timeUp();return}
+  bar.style.width=((left-1)/s*100)+"%"},1000)}
+
+function newRound(){stopTimer();if(online)round++;$("next").textContent="Next word ▶";
+ let L=+$("len").value;if(!L)L=[4,5,6][Math.floor(Math.random()*3)];
+ let pool=WORDS.filter(x=>x[0].length===L&&!used.has(x[0]));
+ if(!pool.length){WORDS.forEach(x=>{if(x[0].length===L)used.delete(x[0])});pool=WORDS.filter(x=>x[0].length===L)}
+ const w=pool[Math.floor(Math.random()*pool.length)];used.add(w[0]);ans=w[0];window._cur=w;
+ guesses=[];phase="play";$("guess").value="";$("guess").maxLength=L;$("guess").disabled=false;$("go").disabled=false;
+ msg(ans.length+" letters. First letter is "+ans[0]+". Good luck!");renderTeams();renderTop();renderGrid();startTimer();$("guess").focus()}
+
+function after(word,res,timedOut){
+ const n=guesses.length;guesses.push({word,res});
+ if(word===ans){const p=phase==="steal"?STEAL:PTS[n];
+  const t=phase==="steal"?cur:cur;teams[t].score+=p;phase="done";stopTimer();
+  msg("✅ Correct! "+ans+" – "+teams[t].name+" gets "+p+" points!");finish();return}
+ if(phase==="play"&&guesses.length===5){if(teams.length<2){phase="done";stopTimer();msg("❌ The word was "+ans+".");finish();return}
+  phase="steal";cur=(cur+1)%teams.length;msg("No luck! "+teams[cur].name+", you get one STEAL guess.");
+  renderTeams();renderTop();renderGrid();startTimer();return}
+ if(phase==="steal"){phase="done";stopTimer();msg("❌ The word was "+ans+". Nobody scored.");finish();return}
+ msg(timedOut?"⏰ Time up!":"Not yet! Try again.");renderTop();renderGrid();startTimer()}
+function finish(){renderTeams();renderTop();renderGrid();$("guess").disabled=true;$("go").disabled=true;$("tbar").style.width="100%";if(online)onRoundEnd()}
+function onRoundEnd(){if(round<TOTAL)return;$("next").textContent="Play again ▶";msg($("msg").textContent+" Final score: "+teams[0].score);saveScore(teams[0].score)}
+async function saveScore(sc){const box=$("lbmsg");
+ try{const db=await claude.use("db"),user=await claude.use("user");
+  if(!db||!user){box.textContent="Sign in to Claude to join the rank list.";return}
+  const id=await user.id(),ref=db.doc("scores/"+id),snap=await ref.get();
+  const old=snap.exists?(snap.data().best||0):0;
+  await ref.set({name:myName,best:Math.max(old,sc),updated:Date.now()});
+  box.textContent="Score saved."
+ }catch(e){box.textContent="Could not save your score."}}
+async function initLB(){const box=$("lbmsg");box.textContent="Loading rank list...";
+ setTimeout(()=>{if(box.textContent==="Loading rank list...")box.textContent="Rank list is slow or unavailable."},10000);
+ try{const db=await claude.use("db");if(!db){box.textContent="Rank list needs you to be signed in to Claude.";return}
+  if(unsub)unsub();
+  unsub=db.collection("scores").orderBy("best","desc").limit(10).onSnapshot(snap=>{
+   const ol=$("lb");ol.textContent="";
+   snap.docs.forEach(d=>{const v=d.data(),li=document.createElement("li");li.textContent=v.name+" — "+v.best;if(v.name===myName)li.style.color="var(--y)";ol.appendChild(li)});
+   box.textContent=snap.docs.length?"":"No scores yet. Be the first!"},()=>{box.textContent="Rank list unavailable."})
+ }catch(e){box.textContent="Rank list unavailable."}}
+function timeUp(){after(null,null,true)}
+function submit(){
+ if(phase==="done")return;const g=$("guess").value.toUpperCase().replace(/[^A-Z]/g,"");
+ if(g.length!==ans.length){msg("Type exactly "+ans.length+" letters.");return}
+ if(g[0]!==ans[0]){msg("Word must start with "+ans[0]+".");return}
+ $("guess").value="";after(g,evalG(g,ans),false)}
+
+$("go").onclick=submit;
+$("guess").addEventListener("keydown",e=>{if(e.key==="Enter")submit()});
+$("guess").addEventListener("input",()=>{renderGrid($("guess").value.toUpperCase())});
+$("secs").onchange=()=>{if(phase&&phase!=="done")startTimer()};
+$("clue").onclick=()=>{const w=window._cur;msg("Clue: "+w[1])};
+$("next").onclick=()=>{
+ if(online){if(phase!=="done"){phase="done";stopTimer();msg("Skipped. The word was "+ans);finish();return}
+  if(round>=TOTAL){teams[0].score=0;round=0}
+  newRound();return}
+ starter=(starter+1)%teams.length;cur=starter;newRound()};
+function startGame(){online=false;$("opts").style.display="";$("clue").style.display="";$("lbwrap").style.display="none";if(unsub){unsub();unsub=null}
+const n=Math.max(1,Math.min(12,parseInt($("n").value)||0));
+ if(!n){return}
+ teams=Array.from({length:n},(_,i)=>({name:"Group "+(i+1),score:0}));
+ cur=starter=0;order=shuffle(WORDS.map((_,i)=>i));oi=0;
+ $("setup").style.display="none";$("game").style.display="";
+ document.querySelectorAll(".nteams").forEach(e=>e.textContent=n);
+ $("teams").style.gridTemplateColumns=n>8?"repeat(3,1fr)":"repeat(2,1fr)";newRound()}
+function startOnline(){const nm=($("pname").value||"").replace(/[^A-Za-z0-9 ]/g,"").trim().slice(0,20);
+ if(!nm){$("pname").focus();return}
+ online=true;myName=nm;teams=[{name:nm,score:0}];cur=starter=0;round=0;used.clear();
+ $("len").value="0";$("secs").value="20";$("opts").style.display="none";$("clue").style.display="none";$("lbwrap").style.display="";
+ $("setup").style.display="none";$("game").style.display="";$("teams").style.gridTemplateColumns="1fr";
+ initLB();newRound()}
+$("startOnline").onclick=startOnline;
+$("pname").addEventListener("keydown",e=>{if(e.key==="Enter")startOnline()});
+$("start").onclick=startGame;
+$("n").addEventListener("keydown",e=>{if(e.key==="Enter")startGame()});
+$("reset").onclick=()=>{stopTimer();if(unsub){unsub();unsub=null}online=false;$("clue").style.display="";$("game").style.display="none";$("setup").style.display="";$("n").focus()};
+if(!window.claude)$("onl").style.display="none";
+$("n").focus();
+</script>
+</body>
+</html>
