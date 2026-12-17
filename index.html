@@ -55,11 +55,13 @@ footer{text-align:center;padding:12px;opacity:.8;font-size:14px}
 <input id="n" type="number" min="1" max="12" value="6" style="font-size:36px;width:4ch;text-align:center;border-radius:8px;border:3px solid var(--y);padding:4px">
 <p style="opacity:.8;font-size:14px">1 to 12 teams. You can rename teams on the next screen.</p>
 <button class="b" id="start">START TEAM GAME</button>
-<div id="onl"><hr style="margin:18px 0;border-color:#3447c9">
-<h3 style="margin:4px">Online mode · play alone</h3>
-<p style="opacity:.8;font-size:14px;margin:4px">5 words, your score goes on the rank list. Players must be signed in to Claude.</p>
+<hr style="margin:18px 0;border-color:#3447c9">
+<h3 style="margin:4px">Individual mode · play alone</h3>
+<p style="opacity:.8;font-size:14px;margin:4px">5 words per player. Every score goes on a rank list.</p>
 <input id="pname" maxlength="20" placeholder="Your name" aria-label="Your name" style="font-size:22px;width:12ch;text-align:center;border-radius:8px;border:3px solid var(--y);padding:4px">
-<button class="b s" id="startOnline">PLAY ONLINE</button></div>
+<button class="b s" id="startSolo">PLAY ALONE</button>
+<div id="onl" style="margin-top:10px"><button class="b s" id="startOnline">PLAY ONLINE (shared rank list)</button>
+<p style="opacity:.8;font-size:13px;margin:4px">Online needs players signed in to Claude.</p></div>
 </div>
 
 <div id="game" style="display:none">
@@ -67,7 +69,7 @@ footer{text-align:center;padding:12px;opacity:.8;font-size:14px}
 <div>
 <div class="teams" id="teams"></div>
 <div id="lbwrap" style="display:none;margin-top:10px;background:#102290;border:3px solid #c9a94a;border-radius:12px;padding:8px 14px">
-<h3 style="margin:4px 0">🏆 Online rank list</h3><ol id="lb" style="margin:0;padding-left:26px;font-size:18px;font-weight:700"></ol><div id="lbmsg" style="font-size:14px;opacity:.85"></div></div>
+<h3 style="margin:4px 0" id="lbt">🏆 Rank list</h3><ol id="lb" style="margin:0;padding-left:26px;font-size:18px;font-weight:700"></ol><div id="lbmsg" style="font-size:14px;opacity:.85"></div><button class="b s" id="clr" style="display:none;font-size:13px;padding:4px 10px;margin-top:6px">Clear rank list</button></div>
 </div>
 <div class="board">
 <div class="bar"><span id="who">Group 1's turn</span><span class="prize" id="prize">50 pts</span></div>
@@ -96,7 +98,7 @@ footer{text-align:center;padding:12px;opacity:.8;font-size:14px}
 <li><b style="color:#7be07f">Green circle</b> = right letter, right place. <b style="color:var(--o)">Orange circle</b> = right letter, wrong place. <b>Blue square</b> = letter is not in the word.</li>
 <li>Points: 1st guess 50, 2nd 40, 3rd 30, 4th 20, 5th 10.</li>
 <li>If the team fails, the next group gets one steal guess for 10 points.</li>
-<li>Online mode: play 5 words alone. Your best total goes on the rank list for everyone to see.</li>
+<li>Individual mode: play 5 words alone. Your best total goes on the rank list (this device, or shared online).</li>
 <li>Timer runs out = that guess is lost.</li>
 </ol>
 </details>
@@ -232,7 +234,7 @@ const PTS=[50,40,30,20,10],STEAL=10,ROWS=6;
 const $=id=>document.getElementById(id);
 let teams=[];
 let order=shuffle(WORDS.map((_,i)=>i)),oi=0,cur=0,starter=0;
-let ans,guesses,phase,timerId,left;const used=new Set();let online=false,round=0,myName="",unsub=null;const TOTAL=5;
+let ans,guesses,phase,timerId,left;const used=new Set();let solo=false,online=false,round=0,myName="",unsub=null;const TOTAL=5;
 
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function evalG(g,a){const L=a.length,r=Array(L).fill("b"),c={};
@@ -291,7 +293,7 @@ function after(word,res,timedOut){
  msg(timedOut?"⏰ Time up!":"Not yet! Try again.");renderTop();renderGrid();startTimer()}
 function finish(){renderTeams();renderTop();renderGrid();$("guess").disabled=true;$("go").disabled=true;$("tbar").style.width="100%";if(online)onRoundEnd()}
 function onRoundEnd(){if(round<TOTAL)return;$("next").textContent="Play again ▶";msg($("msg").textContent+" Final score: "+teams[0].score);saveScore(teams[0].score)}
-async function saveScore(sc){const box=$("lbmsg");
+async function saveScore(sc){if(solo){saveLocal(sc);return}const box=$("lbmsg");
  try{const db=await claude.use("db"),user=await claude.use("user");
   if(!db||!user){box.textContent="Sign in to Claude to join the rank list.";return}
   const id=await user.id(),ref=db.doc("scores/"+id),snap=await ref.get();
@@ -333,14 +335,28 @@ const n=Math.max(1,Math.min(12,parseInt($("n").value)||0));
  $("setup").style.display="none";$("game").style.display="";
  document.querySelectorAll(".nteams").forEach(e=>e.textContent=n);
  $("teams").style.gridTemplateColumns=n>8?"repeat(3,1fr)":"repeat(2,1fr)";newRound()}
-function startOnline(){const nm=($("pname").value||"").replace(/[^A-Za-z0-9 ]/g,"").trim().slice(0,20);
+function startSingle(isSolo){const nm=($("pname").value||"").replace(/[^A-Za-z0-9 ]/g,"").trim().slice(0,20);
  if(!nm){$("pname").focus();return}
- online=true;myName=nm;teams=[{name:nm,score:0}];cur=starter=0;round=0;used.clear();
+ online=true;solo=isSolo;myName=nm;teams=[{name:nm,score:0}];cur=starter=0;round=0;used.clear();
  $("len").value="0";$("secs").value="20";$("opts").style.display="none";$("clue").style.display="none";$("lbwrap").style.display="";
  $("setup").style.display="none";$("game").style.display="";$("teams").style.gridTemplateColumns="1fr";
- initLB();newRound()}
+ $("lbt").textContent=isSolo?"🏆 Rank list (this device)":"🏆 Online rank list";$("clr").style.display=isSolo?"":"none";
+ if(unsub){unsub();unsub=null}
+ if(isSolo)showLocal();else initLB();newRound()}
+function getLocal(){try{return JSON.parse(localStorage.getItem("lingoScores")||"[]")}catch(e){return[]}}
+function ranked(){return getLocal().sort((x,y)=>y.best-x.best)}
+function showLocal(){const a=ranked().slice(0,10),ol=$("lb");ol.textContent="";
+ a.forEach(v=>{const li=document.createElement("li");li.textContent=v.name+" — "+v.best;if(v.name.toLowerCase()===myName.toLowerCase())li.style.color="var(--y)";ol.appendChild(li)});
+ $("lbmsg").textContent=a.length?"Saved on this device only.":"No scores yet. Be the first!"}
+function saveLocal(sc){const a=getLocal(),k=a.find(v=>v.name.toLowerCase()===myName.toLowerCase());
+ if(k){if(sc>k.best)k.best=sc}else a.push({name:myName,best:sc});
+ try{localStorage.setItem("lingoScores",JSON.stringify(a))}catch(e){$("lbmsg").textContent="Could not save: the browser blocks storage.";return}
+ showLocal();const r=ranked().findIndex(v=>v.name.toLowerCase()===myName.toLowerCase())+1;$("lbmsg").textContent+=" Your rank: #"+r}
+$("clr").onclick=()=>{const b=$("clr");if(b.dataset.s){try{localStorage.removeItem("lingoScores")}catch(e){}delete b.dataset.s;b.textContent="Clear rank list";showLocal()}else{b.dataset.s=1;b.textContent="Click again to confirm"}};
+function startOnline(){startSingle(false)}
 $("startOnline").onclick=startOnline;
-$("pname").addEventListener("keydown",e=>{if(e.key==="Enter")startOnline()});
+$("startSolo").onclick=()=>startSingle(true);
+$("pname").addEventListener("keydown",e=>{if(e.key==="Enter")startSingle(true)});
 $("start").onclick=startGame;
 $("n").addEventListener("keydown",e=>{if(e.key==="Enter")startGame()});
 $("reset").onclick=()=>{stopTimer();if(unsub){unsub();unsub=null}online=false;$("clue").style.display="";$("game").style.display="none";$("setup").style.display="";$("n").focus()};
